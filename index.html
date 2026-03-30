@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ALGO1 — Promotion Builder — Step 4: Audience</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f1f5f9; color: #1e293b; -webkit-font-smoothing: antialiased; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulseGreen { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+  @keyframes slideDown { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 600px; } }
+  @keyframes countUp { from { opacity: 0.5; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+
+  .fade-in { animation: fadeIn 0.3s ease-out; }
+  .reach-pulse { animation: pulseGreen 0.35s ease-out; }
+  .reach-count { animation: countUp 0.3s ease-out; }
+
+  /* Panel open animation */
+  .panel-body { animation: slideDown 0.25s ease-out; overflow: hidden; }
+
+  /* Chip */
+  .chip {
+    display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px;
+    font-size: 12px; font-weight: 600; border: 1.5px solid #e2e8f0; background: #fff;
+    color: #64748b; cursor: pointer; transition: all 0.15s ease; user-select: none;
+  }
+  .chip:hover { border-color: #93c5fd; color: #3b82f6; background: #eff6ff; }
+  .chip.active { border-color: #3b82f6; background: #3b82f6; color: #fff; }
+  .chip.active:hover { background: #2563eb; border-color: #2563eb; }
+
+  /* Select */
+  .sel {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #e2e8f0; border-radius: 8px;
+    font-size: 13px; font-family: inherit; color: #334155; background: #fff;
+    appearance: none; cursor: pointer; transition: border-color 0.15s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .sel:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+  .sel:disabled { color: #cbd5e1; cursor: not-allowed; background-color: #f8fafc; }
+
+  /* Toggle */
+  .toggle-track {
+    width: 40px; height: 22px; border-radius: 11px; background: #e2e8f0;
+    cursor: pointer; transition: background 0.2s; position: relative; flex-shrink: 0;
+  }
+  .toggle-track.on { background: #ef4444; }
+  .toggle-knob {
+    width: 18px; height: 18px; border-radius: 9px; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15); position: absolute; top: 2px; left: 2px;
+    transition: transform 0.2s ease;
+  }
+  .toggle-track.on .toggle-knob { transform: translateX(18px); }
+
+  /* Panel */
+  .panel {
+    border: 1.5px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px;
+    background: #fff; overflow: hidden; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .panel.open { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(59,130,246,0.06); }
+  .panel.excl { border-color: #fecaca; }
+  .panel.excl.open { border-color: #f87171; box-shadow: 0 0 0 3px rgba(239,68,68,0.06); }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; cursor: pointer; transition: background 0.15s; user-select: none;
+  }
+  .panel-header:hover { background: #f8fafc; }
+  .panel.excl .panel-header:hover { background: #fef2f2; }
+  .panel.open .panel-header { background: #f0f7ff; }
+  .panel.excl.open .panel-header { background: #fef2f2; }
+
+  .panel-icon {
+    width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0;
+  }
+  .panel-icon.blue { background: #eff6ff; color: #3b82f6; }
+  .panel-icon.red { background: #fef2f2; color: #ef4444; }
+  .panel-icon svg { width: 15px; height: 15px; }
+
+  .panel-title { font-size: 13.5px; font-weight: 700; color: #1e293b; margin-left: 10px; }
+  .panel-summary { font-size: 11.5px; color: #94a3b8; margin-left: 8px; font-weight: 500; }
+  .panel-arrow { color: #94a3b8; transition: transform 0.2s; font-size: 11px; }
+  .panel.open .panel-arrow { transform: rotate(90deg); }
+
+  .panel-content { padding: 4px 16px 16px 16px; }
+
+  /* Field label */
+  .field-label {
+    font-size: 10.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase;
+    letter-spacing: 0.05em; margin-bottom: 6px;
+  }
+  .field-group { margin-bottom: 14px; }
+  .field-group:last-child { margin-bottom: 0; }
+
+  /* Number input */
+  .num-input {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #e2e8f0; border-radius: 8px;
+    font-size: 13px; font-family: inherit; color: #334155;
+    transition: border-color 0.15s;
+  }
+  .num-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+  .num-input::placeholder { color: #cbd5e1; }
+
+  /* Reach card */
+  .reach-card {
+    border: 2px solid #86efac; border-radius: 16px; padding: 24px 20px;
+    background: linear-gradient(180deg, #f0fdf4 0%, #fff 100%);
+    text-align: center; transition: all 0.3s;
+  }
+  .reach-card.warning {
+    border-color: #fbbf24; background: linear-gradient(180deg, #fffbeb 0%, #fff 100%);
+  }
+
+  .reach-number {
+    font-size: 48px; font-weight: 900; color: #16a34a; line-height: 1;
+    letter-spacing: -0.02em; transition: all 0.3s;
+  }
+  .reach-card.warning .reach-number { color: #d97706; font-size: 20px; font-weight: 700; }
+
+  .reach-bar-bg {
+    height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 16px;
+  }
+  .reach-bar-fill {
+    height: 100%; border-radius: 4px; transition: width 0.5s ease-out, background 0.3s;
+  }
+
+  /* Summary strip */
+  .summary-strip {
+    border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px 16px;
+    background: #eff6ff; margin-top: 8px;
+  }
+  .summary-label { font-size: 10.5px; font-weight: 700; color: #3b82f6; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .summary-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .summary-tag { font-size: 11.5px; color: #334155; font-weight: 500; }
+  .summary-tag strong { font-weight: 700; color: #64748b; }
+  .summary-tag.excl { color: #dc2626; }
+  .summary-tag.excl strong { color: #dc2626; }
+  .summary-empty { font-size: 12px; color: #94a3b8; font-style: italic; }
+
+  /* Info card */
+  .info-card {
+    border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
+    background: #fff; margin-top: 10px;
+  }
+  .info-title { font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+  .info-text { font-size: 11.5px; color: #64748b; line-height: 1.5; }
+
+  /* Impact row */
+  .impact-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
+  .impact-label { font-size: 11.5px; color: #64748b; }
+  .impact-value { font-size: 11.5px; color: #ef4444; font-weight: 700; }
+
+  /* Buttons */
+  .btn-primary {
+    padding: 10px 24px; background: #3b82f6; color: #fff; border: none; border-radius: 10px;
+    font-size: 13px; font-weight: 700; font-family: inherit; cursor: pointer;
+    transition: all 0.15s; box-shadow: 0 1px 3px rgba(59,130,246,0.3);
+  }
+  .btn-primary:hover { background: #2563eb; box-shadow: 0 2px 8px rgba(59,130,246,0.35); transform: translateY(-1px); }
+
+  .btn-secondary {
+    padding: 10px 20px; background: #fff; color: #64748b; border: 1.5px solid #e2e8f0;
+    border-radius: 10px; font-size: 13px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+  .btn-warn {
+    padding: 8px 16px; background: #f59e0b; color: #fff; border: none; border-radius: 8px;
+    font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-warn:hover { background: #d97706; }
+
+  .btn-ghost {
+    padding: 8px 16px; background: #fff; color: #64748b; border: 1.5px solid #e2e8f0;
+    border-radius: 8px; font-size: 12px; font-weight: 600; font-family: inherit;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-ghost:hover { background: #f8fafc; }
+
+  /* Reset link */
+  .reset-link {
+    font-size: 12px; font-weight: 600; color: #3b82f6; cursor: pointer;
+    background: none; border: none; font-family: inherit; margin-bottom: 10px;
+    display: inline-flex; align-items: center; gap: 4px; transition: color 0.15s;
+  }
+  .reset-link:hover { color: #2563eb; }
+
+  /* Progress dots */
+  .progress-dots { display: flex; gap: 4px; align-items: center; }
+  .progress-dot { width: 24px; height: 5px; border-radius: 3px; background: #e2e8f0; transition: background 0.2s; }
+  .progress-dot.done { background: #3b82f6; }
+  .progress-dot.current { background: #3b82f6; }
+
+  /* Trial banner */
+  .trial-banner {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    border: 1.5px solid #fde68a; border-radius: 12px;
+  }
+  .trial-icon {
+    width: 28px; height: 28px; border-radius: 8px; background: #fef3c7;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo, useEffect, useRef } = React;
+
+/* ── Mock retailer data ── */
+const RETAILER_DATA = {
+  demographics: true, loyalty: true, behaviour: true, segments: false,
+  categories: [
+    "Breakfast Cereals","Pet Food","Soft Drinks","Dairy","Snacks & Confectionery",
+    "Bakery","Frozen","Health & Beauty","Household","Baby & Toddler"
+  ],
+  brands: {
+    "Breakfast Cereals":["Kellogg's","Weetabix","Nestl\u00e9","Quaker","Own Label"],
+    "Pet Food":["Whiskas","Felix","Pedigree","James Wellbeloved","Own Label"],
+    "Soft Drinks":["Coca-Cola","Pepsi","Lucozade","Ribena","Own Label"],
+    "Dairy":["M\u00fcller","Yeo Valley","Arla","Cathedral City","Own Label"],
+    "Snacks & Confectionery":["Cadbury","Walkers","Mars","Pringles","Own Label"],
+    "Bakery":["Warburtons","Hovis","Kingsmill","Own Label"],
+    "Frozen":["Birds Eye","McCain","Aunt Bessie's","Own Label"],
+    "Health & Beauty":["Dove","L'Or\u00e9al","Nivea","Own Label"],
+    "Household":["Fairy","Persil","Dettol","Own Label"],
+    "Baby & Toddler":["Pampers","Aptamil","Ella's Kitchen","Own Label"],
+  },
+  loyaltyTiers: ["Bronze","Silver","Gold","Platinum"],
+  segments: ["Pet Owners","Shoppers with Children","Health-conscious","Sports Enthusiasts"],
+  totalWeeklyShoppers: 36200,
+};
+
+/* ── SVG Icons ── */
+const Icons = {
+  behaviour: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+  exclusion: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>,
+  demographics: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  loyalty: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  segments: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><line x1="2" y1="12" x2="22" y2="12"/></svg>,
+  chevron: <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>,
+};
+
+/* ── Reach calculator ── */
+function calculateReach(filters, data) {
+  let base = data.totalWeeklyShoppers;
+  let reductions = {};
+  if (filters.gender.length > 0 && filters.gender.length < 2) {
+    const cut = Math.round(base * 0.46); reductions["Demographics"] = cut; base -= cut;
+  }
+  if (filters.ageRanges.length > 0 && filters.ageRanges.length < 6) {
+    const cut = Math.round(base * (1 - filters.ageRanges.length * 0.155));
+    reductions["Age"] = Math.max(cut, 0); base -= Math.max(cut, 0);
+  }
+  if (filters.loyaltyTiers.length > 0) {
+    const cut = Math.round(base * (1 - filters.loyaltyTiers.length * 0.22));
+    reductions["Loyalty"] = Math.max(cut, 0); base -= Math.max(cut, 0);
+  }
+  if (filters.pointsMin || filters.pointsMax) {
+    const cut = Math.round(base * 0.35); reductions["Points"] = cut; base -= cut;
+  }
+  if (filters.category) {
+    const cut = Math.round(base * 0.72); reductions["Category"] = cut; base -= cut;
+  }
+  if (filters.brand) {
+    const cut = Math.round(base * 0.55); reductions["Brand"] = cut; base -= cut;
+  }
+  if (filters.frequency && filters.frequency !== "any") {
+    const fc = { weekly: 0.6, fortnightly: 0.7, monthly: 0.75, lessMonthly: 0.82 };
+    const cut = Math.round(base * (fc[filters.frequency] || 0));
+    reductions["Frequency"] = cut; base -= cut;
+  }
+  if (filters.segments.length > 0) {
+    const cut = Math.round(base * (1 - 0.18 * filters.segments.length));
+    reductions["Segments"] = Math.max(cut, 0); base -= Math.max(cut, 0);
+  }
+  if (filters.excludeBuyers) {
+    const cut = Math.round(base * 0.38); reductions["Excl. buyers"] = cut; base -= cut;
+  }
+  if (filters.excludeSeen) {
+    const cut = Math.round(base * 0.22); reductions["Excl. seen"] = cut; base -= cut;
+  }
+  return { reach: Math.max(base, 0), reductions, total: data.totalWeeklyShoppers };
+}
+
+/* ── Components ── */
+function Chip({ label, active, onClick }) {
+  return <span className={`chip${active ? " active" : ""}`} onClick={onClick}>{label}</span>;
+}
+
+function Toggle({ enabled, onChange, label, desc }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid #f1f5f9" }}>
+      <div style={{ flex: 1, paddingRight: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>{label}</div>
+        <div style={{ fontSize: 11.5, color: "#94a3b8", marginTop: 2 }}>{desc}</div>
+      </div>
+      <div className={`toggle-track${enabled ? " on" : ""}`} onClick={() => onChange(!enabled)}>
+        <div className="toggle-knob"/>
+      </div>
+    </div>
+  );
+}
+
+function Panel({ icon, iconColor, title, open, onToggle, summary, excl, children, available = true }) {
+  if (!available) return null;
+  return (
+    <div className={`panel${open ? " open" : ""}${excl ? " excl" : ""}`}>
+      <div className="panel-header" onClick={onToggle}>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <div className={`panel-icon ${iconColor}`}>{icon}</div>
+          <span className="panel-title">{title}</span>
+          {!open && summary && summary !== "No filter" && summary !== "None" && (
+            <span className="panel-summary">{summary}</span>
+          )}
+        </div>
+        <span className="panel-arrow">{Icons.chevron}</span>
+      </div>
+      {open && <div className="panel-content panel-body">{children}</div>}
+    </div>
+  );
+}
+
+/* ── Main App ── */
+function AudienceScreen() {
+  const [openPanels, setOpenPanels] = useState({ behaviour: true, exclusions: false });
+  const [filters, setFilters] = useState({
+    gender: [], ageRanges: [], loyaltyTiers: [], pointsMin: "", pointsMax: "",
+    category: "", brand: "", frequency: "any", segments: [], excludeBuyers: false, excludeSeen: false,
+  });
+  const [animating, setAnimating] = useState(false);
+  const prevReach = useRef(null);
+
+  const { reach, reductions, total } = useMemo(() => calculateReach(filters, RETAILER_DATA), [filters]);
+  const reachPct = total > 0 ? Math.round((reach / total) * 100) : 0;
+  const isZero = reach === 0;
+  const hasFilter = filters.gender.length > 0 || filters.ageRanges.length > 0 ||
+    filters.loyaltyTiers.length > 0 || filters.pointsMin || filters.pointsMax ||
+    filters.category || filters.brand || filters.frequency !== "any" ||
+    filters.segments.length > 0 || filters.excludeBuyers || filters.excludeSeen;
+
+  useEffect(() => {
+    if (prevReach.current !== null && prevReach.current !== reach) {
+      setAnimating(true);
+      const t = setTimeout(() => setAnimating(false), 350);
+      return () => clearTimeout(t);
+    }
+    prevReach.current = reach;
+  }, [reach]);
+
+  const toggle = (key) => setOpenPanels((p) => ({ ...p, [key]: !p[key] }));
+  const toggleArr = (key, val) => setFilters((f) => ({
+    ...f, [key]: f[key].includes(val) ? f[key].filter((v) => v !== val) : [...f[key], val],
+  }));
+  const resetAll = () => setFilters({
+    gender: [], ageRanges: [], loyaltyTiers: [], pointsMin: "", pointsMax: "",
+    category: "", brand: "", frequency: "any", segments: [], excludeBuyers: false, excludeSeen: false,
+  });
+  const expandAudience = () => {
+    if (filters.excludeSeen) return setFilters((f) => ({ ...f, excludeSeen: false }));
+    if (filters.excludeBuyers) return setFilters((f) => ({ ...f, excludeBuyers: false }));
+    if (filters.segments.length) return setFilters((f) => ({ ...f, segments: [] }));
+    if (filters.frequency !== "any") return setFilters((f) => ({ ...f, frequency: "any" }));
+    if (filters.brand) return setFilters((f) => ({ ...f, brand: "" }));
+    if (filters.category) return setFilters((f) => ({ ...f, category: "", brand: "" }));
+    if (filters.pointsMin || filters.pointsMax) return setFilters((f) => ({ ...f, pointsMin: "", pointsMax: "" }));
+    if (filters.loyaltyTiers.length) return setFilters((f) => ({ ...f, loyaltyTiers: [] }));
+    if (filters.ageRanges.length) return setFilters((f) => ({ ...f, ageRanges: [] }));
+    if (filters.gender.length) return setFilters((f) => ({ ...f, gender: [] }));
+  };
+
+  const behavSummary = () => {
+    const p = [];
+    if (filters.category) p.push(filters.category);
+    if (filters.brand) p.push(filters.brand);
+    if (filters.frequency !== "any") p.push(filters.frequency);
+    return p.length ? p.join(" \u00b7 ") : "No filter";
+  };
+  const exclSummary = () => {
+    const p = [];
+    if (filters.excludeBuyers) p.push("Existing buyers");
+    if (filters.excludeSeen) p.push("Seen this week");
+    return p.length ? p.join(" \u00b7 ") : "None";
+  };
+  const demoSummary = () => {
+    const p = [];
+    if (filters.gender.length) p.push(filters.gender.join(", "));
+    if (filters.ageRanges.length) p.push(filters.ageRanges.join(", "));
+    return p.length ? p.join(" \u00b7 ") : "No filter";
+  };
+  const loyaltySummary = () => {
+    const p = [];
+    if (filters.loyaltyTiers.length) p.push(filters.loyaltyTiers.join(", "));
+    if (filters.pointsMin || filters.pointsMax) p.push(`${filters.pointsMin||"0"}\u2013${filters.pointsMax||"\u221e"} pts`);
+    return p.length ? p.join(" \u00b7 ") : "No filter";
+  };
+  const segSummary = () => filters.segments.length ? filters.segments.join(", ") : "No filter";
+
+  const barColor = reachPct > 50 ? "linear-gradient(90deg,#059669,#34d399)" :
+                   reachPct > 20 ? "linear-gradient(90deg,#f59e0b,#fbbf24)" :
+                   "linear-gradient(90deg,#ef4444,#f87171)";
+
+  const AGE = ["18\u201324","25\u201334","35\u201344","45\u201354","55\u201364","65+"];
+
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      {/* ── Header ── */}
+      <div style={{ background: "#fff", borderBottom: "1.5px solid #e2e8f0", padding: "0 32px" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 56 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <span style={{ fontSize: 15, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.01em" }}>
+              <span style={{ color: "#3b82f6" }}>ALGO1</span>
+              <span style={{ color: "#cbd5e1", fontWeight: 400, margin: "0 8px" }}>|</span>
+              Promotion Builder
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>Step 4 of 5</span>
+            <div className="progress-dots">
+              {[1,2,3,4,5].map(s => <div key={s} className={`progress-dot${s <= 4 ? " done" : ""}`}/>)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Sub-header ── */}
+      <div style={{ background: "#fff", borderBottom: "1.5px solid #e2e8f0", padding: "16px 32px" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>Audience</div>
+          <div style={{ fontSize: 13, color: "#64748b", marginTop: 2 }}>Define who sees this promotion. Reach updates live as you adjust.</div>
+        </div>
+      </div>
+
+      {/* ── Content ── */}
+      <div style={{ flex: 1, padding: "20px 32px 40px" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+
+          {/* Trial 1 banner */}
+          <div className="trial-banner fade-in" style={{ marginBottom: 16 }}>
+            <div className="trial-icon">{"\u26a1"}</div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#92400e" }}>Trial 1 \u2014 Simplified targeting</div>
+              <div style={{ fontSize: 12, color: "#a16207", marginTop: 2 }}>Behaviour and Exclusions are the primary dimensions. Demographics and Loyalty are available where retailer data exists.</div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 20 }}>
+
+            {/* ── LEFT: Filters ── */}
+            <div style={{ flex: "2 1 0", minWidth: 0 }}>
+              {hasFilter && (
+                <button className="reset-link" onClick={resetAll}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  Reset audience
+                </button>
+              )}
+
+              {/* Behaviour */}
+              <Panel icon={Icons.behaviour} iconColor="blue" title="Behaviour" open={openPanels.behaviour} onToggle={() => toggle("behaviour")} summary={behavSummary()}>
+                <div className="field-group">
+                  <div className="field-label">Category</div>
+                  <select className="sel" value={filters.category} onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value, brand: "" }))}>
+                    <option value="">All categories</option>
+                    {RETAILER_DATA.categories.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <div className="field-label">Brand</div>
+                  <select className="sel" value={filters.brand} onChange={(e) => setFilters((f) => ({ ...f, brand: e.target.value }))} disabled={!filters.category}>
+                    <option value="">{filters.category ? "All brands" : "Select a category first"}</option>
+                    {filters.category && RETAILER_DATA.brands[filters.category]?.map(b => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <div className="field-label">Shopping frequency</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {[{v:"any",l:"Any"},{v:"weekly",l:"Weekly+"},{v:"fortnightly",l:"Fortnightly"},{v:"monthly",l:"Monthly"},{v:"lessMonthly",l:"< Monthly"}].map(f =>
+                      <Chip key={f.v} label={f.l} active={filters.frequency===f.v} onClick={() => setFilters(s => ({...s, frequency: f.v}))}/>
+                    )}
+                  </div>
+                </div>
+              </Panel>
+
+              {/* Exclusions */}
+              <Panel icon={Icons.exclusion} iconColor="red" title="Exclusions" open={openPanels.exclusions} onToggle={() => toggle("exclusions")} summary={exclSummary()} excl>
+                <Toggle label="Exclude existing buyers of this brand" desc="Removes shoppers who bought this brand in the last 90 days" enabled={filters.excludeBuyers} onChange={(v) => setFilters(f => ({...f, excludeBuyers: v}))}/>
+                <Toggle label="Exclude shoppers who saw this promotion" desc="Prevents the same shopper seeing this promotion twice in 7 days" enabled={filters.excludeSeen} onChange={(v) => setFilters(f => ({...f, excludeSeen: v}))}/>
+              </Panel>
+
+              {/* Demographics */}
+              <Panel icon={Icons.demographics} iconColor="blue" title="Demographics" open={openPanels.demographics} onToggle={() => toggle("demographics")} summary={demoSummary()} available={RETAILER_DATA.demographics}>
+                <div className="field-group">
+                  <div className="field-label">Gender</div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {["Male","Female"].map(g => <Chip key={g} label={g} active={filters.gender.includes(g)} onClick={() => toggleArr("gender",g)}/>)}
+                  </div>
+                </div>
+                <div className="field-group">
+                  <div className="field-label">Age range</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {AGE.map(a => <Chip key={a} label={a} active={filters.ageRanges.includes(a)} onClick={() => toggleArr("ageRanges",a)}/>)}
+                  </div>
+                </div>
+              </Panel>
+
+              {/* Loyalty */}
+              <Panel icon={Icons.loyalty} iconColor="blue" title="Loyalty" open={openPanels.loyalty} onToggle={() => toggle("loyalty")} summary={loyaltySummary()} available={RETAILER_DATA.loyalty}>
+                <div className="field-group">
+                  <div className="field-label">Tier</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {RETAILER_DATA.loyaltyTiers.map(t => <Chip key={t} label={t} active={filters.loyaltyTiers.includes(t)} onClick={() => toggleArr("loyaltyTiers",t)}/>)}
+                  </div>
+                </div>
+                <div className="field-group">
+                  <div className="field-label">Points balance</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input type="number" className="num-input" placeholder="Min" value={filters.pointsMin} onChange={(e) => setFilters(f => ({...f, pointsMin: e.target.value}))}/>
+                    <input type="number" className="num-input" placeholder="Max" value={filters.pointsMax} onChange={(e) => setFilters(f => ({...f, pointsMax: e.target.value}))}/>
+                  </div>
+                </div>
+              </Panel>
+
+              {/* Interest Segments */}
+              <Panel icon={Icons.segments} iconColor="blue" title="Interest Segments" open={openPanels.segments} onToggle={() => toggle("segments")} summary={segSummary()} available={RETAILER_DATA.segments}>
+                <div className="field-group">
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {RETAILER_DATA.segments.map(s => <Chip key={s} label={s} active={filters.segments.includes(s)} onClick={() => toggleArr("segments",s)}/>)}
+                  </div>
+                </div>
+              </Panel>
+
+              {/* Audience Summary */}
+              <div className="summary-strip">
+                <div className="summary-label">Audience summary</div>
+                {!hasFilter ? (
+                  <div className="summary-empty">All eligible shoppers \u2014 no filters applied</div>
+                ) : (
+                  <div className="summary-tags">
+                    {filters.category && <span className="summary-tag"><strong>Category:</strong> {filters.category}</span>}
+                    {filters.brand && <span className="summary-tag"><strong>Brand:</strong> {filters.brand}</span>}
+                    {filters.frequency !== "any" && <span className="summary-tag"><strong>Frequency:</strong> {filters.frequency}</span>}
+                    {filters.gender.length > 0 && <span className="summary-tag"><strong>Gender:</strong> {filters.gender.join(", ")}</span>}
+                    {filters.ageRanges.length > 0 && <span className="summary-tag"><strong>Age:</strong> {filters.ageRanges.join(", ")}</span>}
+                    {filters.loyaltyTiers.length > 0 && <span className="summary-tag"><strong>Tier:</strong> {filters.loyaltyTiers.join(", ")}</span>}
+                    {(filters.pointsMin||filters.pointsMax) && <span className="summary-tag"><strong>Points:</strong> {filters.pointsMin||"0"}\u2013{filters.pointsMax||"\u221e"}</span>}
+                    {filters.segments.length > 0 && <span className="summary-tag"><strong>Segments:</strong> {filters.segments.join(", ")}</span>}
+                    {filters.excludeBuyers && <span className="summary-tag excl"><strong>Excl:</strong> existing buyers</span>}
+                    {filters.excludeSeen && <span className="summary-tag excl"><strong>Excl:</strong> seen this week</span>}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ── RIGHT: Reach ── */}
+            <div style={{ flex: "1 1 0", minWidth: 280 }}>
+              <div style={{ position: "sticky", top: 20 }}>
+
+                {!isZero ? (
+                  <div className="reach-card">
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: "#15803d", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Estimated Reach</div>
+                    <div className={`reach-number${animating ? " reach-pulse" : ""}`} key={reach}>
+                      {reach.toLocaleString()}
+                    </div>
+                    <div style={{ fontSize: 13, color: "#16a34a", marginTop: 6, fontWeight: 500 }}>
+                      ~{reachPct}% of {total.toLocaleString()} weekly shoppers
+                    </div>
+                    <div className="reach-bar-bg">
+                      <div className="reach-bar-fill" style={{ width: `${Math.max(reachPct, 2)}%`, background: barColor }}/>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", marginTop: 4 }}>
+                      <span style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500 }}>Narrow</span>
+                      <span style={{ fontSize: 10, color: "#94a3b8", fontWeight: 500 }}>Broad</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="reach-card warning">
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 10, textAlign: "left" }}>
+                      <span style={{ fontSize: 22, lineHeight: 1 }}>{"\u26a0\ufe0f"}</span>
+                      <div>
+                        <div className="reach-number" style={{ textAlign: "left" }}>No shoppers match</div>
+                        <div style={{ fontSize: 12, color: "#92400e", marginTop: 6, lineHeight: 1.5 }}>
+                          {filters.excludeBuyers || filters.excludeSeen
+                            ? "Your exclusion rules removed all remaining shoppers."
+                            : "This filter combination matches zero shoppers in the current data."}
+                        </div>
+                        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                          <button className="btn-warn" onClick={expandAudience}>Expand audience</button>
+                          <button className="btn-ghost">Continue anyway</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="info-card">
+                  <div className="info-title">How it works</div>
+                  <div className="info-text">
+                    Reach updates live as you adjust filters. ALGO1 matches shoppers in real time during their shopping session.
+                  </div>
+                </div>
+
+                {hasFilter && Object.keys(reductions).length > 0 && !isZero && (
+                  <div className="info-card">
+                    <div className="info-title" style={{ marginBottom: 6 }}>Filter impact</div>
+                    {Object.entries(reductions).map(([k, v]) => (
+                      <div key={k} className="impact-row">
+                        <span className="impact-label">{k}</span>
+                        <span className="impact-value">\u2212{v.toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Footer ── */}
+      <div style={{ background: "#fff", borderTop: "1.5px solid #e2e8f0", padding: "0 32px" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
+          <button className="btn-secondary">{"\u2190"}  Back to Creative</button>
+          <button className="btn-primary">Continue to Budget  {"\u2192"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<AudienceScreen />);
+</script>
+</body>
+</html>
